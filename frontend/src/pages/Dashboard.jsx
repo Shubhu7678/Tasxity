@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
+import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, pointerWithin, useSensor, useSensors } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates, arrayMove } from '@dnd-kit/sortable';
 import {
-  Columns3, GanttChart, CalendarDays, Search, Bell, Plus, Target, Activity, Check, ListTodo, LogOut, X, Filter, Keyboard, Copy, ClipboardPaste,
+  CalendarDays, Search, Bell, Plus, Target, Activity, Check, ListTodo, LogOut, X, Filter, Keyboard, Copy, ClipboardPaste, MoreHorizontal, CheckSquare,
 } from 'lucide-react';
 import Mountain from '../components/Mountain';
 import SmartPasteModal from '../components/SmartPasteModal';
@@ -22,7 +22,7 @@ import { formatTasksForCopy } from '../utils/smartPaste';
 import { COLUMNS } from './dashboard/constants';
 import { fmt, ago, isTypingTarget, upcomingTaskOrder } from './dashboard/helpers';
 import { Sidebar } from './dashboard/Sidebar';
-import { KanbanColumn, OverviewList, OverviewTimeline, MiniCalendar } from './dashboard/Board';
+import { KanbanColumn, BoardTab, MiniCalendar } from './dashboard/Board';
 import { TaskModal } from './dashboard/TaskModal';
 import { TaskDetail } from './dashboard/TaskDetail';
 import { ProjectTasksPage } from './dashboard/ProjectTasksPage';
@@ -42,7 +42,9 @@ export default function Dashboard() {
   const [search, setSearch] = useState('');
   const [showArchived, setShowArchived] = useState(false);
   const [activePage, setActivePage] = useState('Overview');
-  const [overviewView, setOverviewView] = useState('board');
+  const [phoneColumn, setPhoneColumn] = useState('todo'); // column shown on phones
+  const [boardMenu, setBoardMenu] = useState(null); // 'filter' | 'more' | null
+  const boardMenuRef = useRef(null);
   const [activeProject, setActiveProject] = useState(null);
   const [draggedTask, setDraggedTask] = useState(null);
   const [reordering, setReordering] = useState(false);
@@ -77,19 +79,12 @@ export default function Dashboard() {
   }, []);
   const navigateToPage = useCallback((page) => {
     resetTaskSelection();
-    if (page === 'Timeline') setOverviewView('timeline');
-    if (page === 'Boards') setOverviewView('board');
     setActivePage(page);
   }, [resetTaskSelection]);
-  const changeOverviewView = (view) => {
-    if (view === 'calendar') resetTaskSelection();
-    setOverviewView(view);
-  };
   const showProjects = () => { navigateToPage('Projects'); setActiveProject(null); setShowArchived(false); };
   const openWorkspace = (projectId) => {
     navigateToPage('Overview');
     setActiveProject(null);
-    setOverviewView('board');
     setProjectFilter(projectId);
     setFilter('all');
     setPriorityFilter('all');
@@ -239,7 +234,9 @@ export default function Dashboard() {
     const targetId = String(over.id);
     const targetStatus = targetId.startsWith('column:')
       ? targetId.slice(7)
-      : tasks.find((task) => `task:${task._id}` === targetId)?.status;
+      : targetId.startsWith('tab:')
+        ? targetId.slice(4)
+        : tasks.find((task) => `task:${task._id}` === targetId)?.status;
     const task = tasks.find((item) => item._id === taskId);
     if (!task || !targetStatus || reordering || !dragEnabled) return;
     const snapshot = tasks;
@@ -287,8 +284,28 @@ export default function Dashboard() {
     }
   };
 
+  useEffect(() => {
+    if (!boardMenu) return undefined;
+    const onPointer = (event) => { if (!boardMenuRef.current?.contains(event.target)) setBoardMenu(null); };
+    const onKey = (event) => { if (event.key === 'Escape') setBoardMenu(null); };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onPointer); document.removeEventListener('keydown', onKey); };
+  }, [boardMenu]);
+
+  // Ignore droppables hidden by the responsive layout, and let the phone tabs win when the pointer is over one.
+  const boardCollision = useCallback((args) => {
+    const shown = { ...args, droppableContainers: args.droppableContainers.filter((item) => item.rect.current?.width > 0) };
+    const tabHit = pointerWithin(shown).find((hit) => String(hit.id).startsWith('tab:'));
+    return tabHit ? [tabHit] : closestCenter(shown);
+  }, []);
+
   const clearFilters = () => { setFilter('all'); setPriorityFilter('all'); setProjectFilter('all'); setDueFilter('all'); setSearch(''); };
-  const dragEnabled = filter === 'all' && priorityFilter === 'all' && projectFilter === 'all' && dueFilter === 'all' && !search;
+  // A project filter (opening a space) keeps tasks in their real column order, so drag stays enabled there.
+  const dragEnabled = filter === 'all' && priorityFilter === 'all' && dueFilter === 'all' && !search;
+  const extraFilterCount = [filter, priorityFilter, dueFilter].filter((value) => value !== 'all').length;
+  const currentSpace = projects.find((project) => project._id === projectFilter) || null;
+  const spaceTasks = projectFilter === 'all' ? tasks : tasks.filter((task) => task.projectId === projectFilter);
   const visible = useMemo(
     () => tasks.filter((t) => (filter === 'all' || t.status === filter)
       && (priorityFilter === 'all' || t.priority === priorityFilter)
@@ -303,15 +320,15 @@ export default function Dashboard() {
   );
   const count = (s) => visible.filter((t) => t.status === s).length;
   const weekEnd = Date.now() + 7 * 864e5;
-  const dueWeek = tasks.filter((t) => t.dueDate && t.status !== 'done' && new Date(t.dueDate) <= weekEnd).length;
+  const dueWeek = spaceTasks.filter((t) => t.dueDate && t.status !== 'done' && new Date(t.dueDate) <= weekEnd).length;
   const focus = tasks.filter((t) => t.status !== 'done').slice(0, 3);
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const initials = user.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
   const stats = [
-    ['Total Tasks', tasks.length, ListTodo, 'gold'],
-    ['In Progress', count('in_progress'), Activity, 'blue'],
-    ['Completed', count('done'), Check, 'green'],
+    ['Total Tasks', spaceTasks.length, ListTodo, 'gold'],
+    ['In Progress', spaceTasks.filter((t) => t.status === 'in_progress').length, Activity, 'blue'],
+    ['Completed', spaceTasks.filter((t) => t.status === 'done').length, Check, 'green'],
     ['Due This Week', dueWeek, CalendarDays, 'red'],
   ];
   const upcomingTasks = upcomingTaskOrder(tasks, preferences.timezone);
@@ -322,7 +339,6 @@ export default function Dashboard() {
     : activePage === 'Projects' && activeProject
       ? tasks.filter((task) => task.projectId === activeProject._id)
       : visible;
-  const activeOverviewView = overviewView;
   const selectedVisibleTasks = visibleSelectionTasks.filter((task) => selectedTaskIds.has(task._id));
   const toggleSelection = (id) => setSelectedTaskIds((current) => {
     const next = new Set(current);
@@ -503,49 +519,61 @@ export default function Dashboard() {
               ))}
             </div>
 
-            <div className="toolbar">
-              <div className="tabs">
-                <button className={activeOverviewView === 'board' ? 'on' : ''} aria-pressed={activeOverviewView === 'board'} onClick={() => changeOverviewView('board')}><Columns3 size={14} /> Board</button>
-                <button className={activeOverviewView === 'list' ? 'on' : ''} aria-pressed={activeOverviewView === 'list'} onClick={() => changeOverviewView('list')}><ListTodo size={14} /> List</button>
-                <button className={activeOverviewView === 'timeline' ? 'on' : ''} aria-pressed={activeOverviewView === 'timeline'} onClick={() => changeOverviewView('timeline')}><GanttChart size={14} /> Timeline</button>
-                <button className={activeOverviewView === 'calendar' ? 'on' : ''} aria-pressed={activeOverviewView === 'calendar'} onClick={() => changeOverviewView('calendar')}><CalendarDays size={14} /> Calendar</button>
+            <div className="board-toolbar" ref={boardMenuRef}>
+              <div className="board-title">
+                <h2><i style={{ background: currentSpace?.color || 'var(--gold)' }} />{currentSpace?.name || 'All tasks'}</h2>
+                <p>{dragEnabled
+                  ? 'Drag a card to another column to change its status. Click a card to see details.'
+                  : <>Dragging is paused while a filter or search is on. <button className="link-gold" onClick={() => { setFilter('all'); setPriorityFilter('all'); setDueFilter('all'); setSearch(''); }}>Show all</button></>}</p>
               </div>
-              <span className="grow" />
-              <button className="icon-btn boxed" title="Filters"><Filter size={15} /></button>
-              <select value={filter} onChange={(e) => setFilter(e.target.value)} className={`select ${filter !== 'all' ? 'is-set' : ''}`} aria-label="Filter by status">
-                <option value="all">Status</option>
-                {COLUMNS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-              </select>
-              <select value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)} className={`select ${projectFilter !== 'all' ? 'is-set' : ''}`} aria-label="Filter by project">
-                <option value="all">All projects</option>
-                {projects.filter((p) => !p.archived).map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
-              </select>
-              <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className={`select ${priorityFilter !== 'all' ? 'is-set' : ''}`} aria-label="Filter by priority">
-                <option value="all">Priority</option><option value="high">High priority</option><option value="medium">Medium priority</option><option value="low">Low priority</option>
-              </select>
-              <select value={dueFilter} onChange={(e) => setDueFilter(e.target.value)} className={`select ${dueFilter !== 'all' ? 'is-set' : ''}`} aria-label="Filter by due date">
-                <option value="all">Any due date</option><option value="today">Due today</option><option value="overdue">Overdue</option><option value="none">No due date</option>
-              </select>
-              {!dragEnabled && <button className="link-gold clear-filters" onClick={clearFilters}>Clear filters</button>}
-              <button className="btn btn-ghost" data-tour="paste" onClick={() => setImportOpen(true)}><ClipboardPaste size={15} /> Paste Tasks</button>
-              {activeOverviewView !== 'calendar' && <button className="btn btn-ghost" onClick={toggleSelectionMode}>{selectionMode ? 'Exit selection' : 'Select tasks'}</button>}
-              <button className="btn btn-primary" data-tour="new-task" onClick={() => setModal({ status: 'todo' })}><Plus size={15} /> New Task</button>
+              <div className="board-actions">
+                <div className="menu-wrap">
+                  <button className={`btn btn-ghost ${extraFilterCount ? 'is-set' : ''}`} aria-expanded={boardMenu === 'filter'} onClick={() => setBoardMenu((open) => open === 'filter' ? null : 'filter')}>
+                    <Filter size={15} /> Filter{extraFilterCount ? <span className="count-pill">{extraFilterCount}</span> : null}
+                  </button>
+                  {boardMenu === 'filter' && <div className="board-popover filter-popover" role="dialog" aria-label="Filter tasks">
+                    <label>Space<select className="select" value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)}>
+                      <option value="all">All tasks</option>
+                      {projects.filter((p) => !p.archived).map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
+                    </select></label>
+                    <label>Priority<select className="select" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
+                      <option value="all">Any priority</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option>
+                    </select></label>
+                    <label>Due date<select className="select" value={dueFilter} onChange={(e) => setDueFilter(e.target.value)}>
+                      <option value="all">Any due date</option><option value="today">Due today</option><option value="overdue">Overdue</option><option value="none">No due date</option>
+                    </select></label>
+                    <button className="btn btn-ghost" onClick={() => { clearFilters(); setBoardMenu(null); }}>Reset filters</button>
+                  </div>}
+                </div>
+                <div className="menu-wrap">
+                  <button className="icon-btn boxed" data-tour="paste" aria-label="More actions" title="More actions" aria-expanded={boardMenu === 'more'} onClick={() => setBoardMenu((open) => open === 'more' ? null : 'more')}><MoreHorizontal size={17} /></button>
+                  {boardMenu === 'more' && <div className="board-popover board-menu" role="menu">
+                    <button role="menuitem" onClick={() => { setBoardMenu(null); setImportOpen(true); }}><ClipboardPaste size={15} /><span><b>Paste tasks</b><small>Turn a pasted list into tasks</small></span></button>
+                    <button role="menuitem" onClick={() => { setBoardMenu(null); toggleSelectionMode(); }}><CheckSquare size={15} /><span><b>{selectionMode ? 'Stop selecting' : 'Select tasks'}</b><small>Pick tasks to copy</small></span></button>
+                  </div>}
+                </div>
+                <button className="btn btn-primary" data-tour="new-task" onClick={() => setModal({ status: 'todo' })}><Plus size={15} /> New Task</button>
+              </div>
             </div>
-            {tasksLoading ? <div className="phase-skeleton board-loading" aria-label="Loading tasks" /> : activeOverviewView === 'board' ? <>
-              <DndContext sensors={sensors} collisionDetection={closestCenter}
+            {tasksLoading ? <div className="phase-skeleton board-loading" aria-label="Loading tasks" /> : <>
+              <DndContext sensors={sensors} collisionDetection={boardCollision}
                 onDragStart={({ active }) => setDraggedTask(tasks.find((t) => `task:${t._id}` === active.id) || null)}
                 onDragCancel={() => setDraggedTask(null)} onDragEnd={finishDrag}>
+                <div className="board-tabs" role="tablist" aria-label="Board columns">
+                  {COLUMNS.map((col) => <BoardTab key={col.key} column={col} count={count(col.key)} active={phoneColumn === col.key} onSelect={() => setPhoneColumn(col.key)} dragging={!!draggedTask} />)}
+                </div>
                 <div className="board">
                   {COLUMNS.map((col, ci) => (
-                    <KanbanColumn key={col.key} column={col} index={ci}
+                    <KanbanColumn key={col.key} column={col} index={ci} phoneActive={phoneColumn === col.key}
                       tasks={visible.filter((t) => t.status === col.key)}
                       total={count(col.key)} onUpdate={update} onDelete={remove} onOpen={setEditingTask}
                       onAdd={() => setModal({ status: col.key, plannedDate: '' })} dragDisabled={!dragEnabled || reordering || selectionMode}
-                      timezone={preferences.timezone} selectionMode={selectionMode} selectedTaskIds={selectedTaskIds} onToggleSelection={toggleSelection} />
+                      timezone={preferences.timezone} selectionMode={selectionMode} selectedTaskIds={selectedTaskIds} onToggleSelection={toggleSelection}
+                      showProject={projectFilter === 'all'} />
                   ))}
                 </div>
                 <DragOverlay dropAnimation={null}>
-                  {draggedTask && <div className="task task-drag-overlay"><div className="task-body"><p>{draggedTask.title}</p><div className="tags"><span>{draggedTask.project}</span></div></div></div>}
+                  {draggedTask && <div className="task task-drag-overlay"><div className="task-body"><p>{draggedTask.title}</p>{projectFilter === 'all' && draggedTask.project && <div className="tags"><span>{draggedTask.project}</span></div>}</div></div>}
                 </DragOverlay>
               </DndContext>
               {!visible.length && <div className="projects-empty board-empty"><div className="empty-icon"><ListTodo size={25} /></div><h3>{tasks.length ? 'No tasks match these filters' : 'Your board is ready'}</h3><p>{tasks.length ? 'Try adjusting your search or filters.' : 'Tasks live here and move left to right as you work on them.'}</p>
@@ -558,13 +586,7 @@ export default function Dashboard() {
                     <button className="btn btn-ghost" onClick={addSampleTasks}>Add example tasks</button>
                   </div>
                 </>}</div>}
-            </> : activeOverviewView === 'list' ? <OverviewList tasks={visible} onUpdate={update} onOpen={setEditingTask}
-              selectionMode={selectionMode} selectedTaskIds={selectedTaskIds} onToggleSelection={toggleSelection} />
-              : activeOverviewView === 'timeline' ? <OverviewTimeline tasks={visible} timezone={preferences.timezone} onUpdate={update} onOpen={setEditingTask}
-                selectionMode={selectionMode} selectedTaskIds={selectedTaskIds} onToggleSelection={toggleSelection} />
-                : <CalendarPage tasks={visible} projects={projects} timezone={preferences.timezone} preferences={preferences}
-                  onPreferenceChange={async (next) => { try { const { data } = await api.put('/auth/preferences', next); setPreferences(data.preferences); } catch (e) { setError(errMsg(e)); } }}
-                  onUpdate={update} onOpen={setEditingTask} onQuickAdd={(status, plannedDate) => setModal({ status, plannedDate })} />}
+            </>}
           </section>
 
           <aside className="right">

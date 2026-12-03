@@ -51,7 +51,7 @@ app.use((err, _req, res, _next) => {
 });
 
 if (require.main === module) {
-  const PORT = process.env.PORT || 5001;
+  const PORT = process.env.PORT || 5080;
   connectDB()
     .then(() => app.listen(PORT, () => console.log(`Tasxity API on :${PORT}`)))
     .catch((error) => {
