@@ -151,6 +151,13 @@ export default function Dashboard() {
     return () => window.removeEventListener('keydown', handler);
   }, [navigateToPage, resetTaskSelection]);
 
+  // Error messages clear themselves instead of staying until a refresh.
+  useEffect(() => {
+    if (!error) return undefined;
+    const timer = window.setTimeout(() => setError(''), 6000);
+    return () => window.clearTimeout(timer);
+  }, [error]);
+
   useEffect(() => {
     let active = true;
     const loadNotifications = async () => {
@@ -176,7 +183,10 @@ export default function Dashboard() {
             oscillator.onended = () => context.close();
           }
         }
-      } catch (e) { setError(errMsg(e)); }
+      } catch (e) {
+        // A background check, not something the user did: stay quiet and try again on the next focus or minute.
+        console.warn('Could not check reminders:', errMsg(e));
+      }
     };
     loadNotifications();
     const timer = window.setInterval(loadNotifications, 60000);
