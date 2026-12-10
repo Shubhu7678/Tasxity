@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, pointerWithin, useSensor, useSensors } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates, arrayMove } from '@dnd-kit/sortable';
 import {
-  CalendarDays, Search, Bell, Plus, Target, Activity, Check, ListTodo, LogOut, X, Filter, Keyboard, Copy, ClipboardPaste, MoreHorizontal, CheckSquare,
+  Search, Bell, Plus, Target, Check, ListTodo, LogOut, X, Filter, Keyboard, Copy, ClipboardPaste, MoreHorizontal, CheckSquare,
 } from 'lucide-react';
 import Mountain from '../components/Mountain';
 import SmartPasteModal from '../components/SmartPasteModal';
@@ -81,6 +81,13 @@ export default function Dashboard() {
     resetTaskSelection();
     setActivePage(page);
   }, [resetTaskSelection]);
+  const reorderProjects = async (ids) => {
+    const previous = projects;
+    const rank = new Map(ids.map((id, i) => [id, i]));
+    setProjects([...projects].sort((a, b) => (rank.get(a._id) ?? ids.length) - (rank.get(b._id) ?? ids.length)));
+    try { await api.put('/projects/reorder', { ids }); }
+    catch (e) { setProjects(previous); setError(errMsg(e)); }
+  };
   const showProjects = () => { navigateToPage('Projects'); setActiveProject(null); setShowArchived(false); };
   const openWorkspace = (projectId) => {
     navigateToPage('Overview');
@@ -110,7 +117,8 @@ export default function Dashboard() {
     ];
     try {
       const created = [];
-      for (const task of samples) created.push((await api.post('/tasks', task)).data);
+      const dueDate = new Intl.DateTimeFormat('en-CA', { timeZone: preferences.timezone }).format(new Date());
+      for (const task of samples) created.push((await api.post('/tasks', { ...task, dueDate })).data);
       setTasks((list) => [...created.reverse(), ...list]);
     } catch (e) { setError(errMsg(e)); }
   };
@@ -319,18 +327,17 @@ export default function Dashboard() {
     [tasks, filter, priorityFilter, projectFilter, dueFilter, search]
   );
   const count = (s) => visible.filter((t) => t.status === s).length;
-  const weekEnd = Date.now() + 7 * 864e5;
-  const dueWeek = spaceTasks.filter((t) => t.dueDate && t.status !== 'done' && new Date(t.dueDate) <= weekEnd).length;
   const focus = tasks.filter((t) => t.status !== 'done').slice(0, 3);
-  const hour = new Date().getHours();
-  const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const knownTags = [...new Set(tasks.map((task) => task.tag).filter(Boolean))].sort();
+  const recent = tasks.map((task) => {
+    const done = task.status === 'done';
+    return { task, done, at: (done ? task.completedAt || task.updatedAt : task.createdAt || task.updatedAt) };
+  }).sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 4);
   const initials = user.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-  const stats = [
-    ['Total Tasks', spaceTasks.length, ListTodo, 'gold'],
-    ['In Progress', spaceTasks.filter((t) => t.status === 'in_progress').length, Activity, 'blue'],
-    ['Completed', spaceTasks.filter((t) => t.status === 'done').length, Check, 'green'],
-    ['Due This Week', dueWeek, CalendarDays, 'red'],
-  ];
+  const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: preferences.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const overdue = spaceTasks.filter((t) => t.dueDate && t.status !== 'done' && t.dueDate.slice(0, 10) < todayKey).length;
+  const projectColors = Object.fromEntries(projects.map((p) => [p._id, p.color]));
+  const flow = COLUMNS.map((col) => ({ ...col, total: spaceTasks.filter((t) => t.status === col.key).length }));
   const upcomingTasks = upcomingTaskOrder(tasks, preferences.timezone);
   const canSelectTasks = activePage === 'Overview' || activePage === 'Timeline' || activePage === 'Boards'
     || activePage === 'My Tasks' || (activePage === 'Projects' && activeProject);
@@ -426,15 +433,15 @@ export default function Dashboard() {
   return (
     <div className="app">
       <Sidebar user={user} initials={initials} activePage={activePage} tasks={tasks} projects={projects} projectFilter={projectFilter}
-        onNavigate={navigateToPage} onOpenWorkspace={openWorkspace} onOpenPalette={() => setPaletteOpen(true)} onShowProjects={showProjects} />
+        onNavigate={navigateToPage} onOpenWorkspace={openWorkspace} onShowProjects={showProjects} onReorderProjects={reorderProjects} />
 
       <main className="main">
         <Mountain className="main-bg" />
         <div className="topbar">
-          <label className="search"><Search size={16} />
+          <label className="search" data-tour="search"><Search size={16} />
             <input ref={searchInput} placeholder="Search tasks, projects or people..." value={search} onChange={(e) => setSearch(e.target.value)} />
             {search && <button type="button" className="search-clear" onClick={() => setSearch('')} aria-label="Clear search"><X size={14} /></button>}
-            <kbd>⌘ K</kbd>
+            <button type="button" className="search-palette" onClick={() => setPaletteOpen(true)} aria-label="Open command menu" title="Open command menu"><kbd>⌘ K</kbd></button>
           </label>
           <button className="btn btn-ghost focus-launch" data-tour="focus" onClick={() => setFocusOpen(true)}><Target size={15}/> Focus</button>
           <div className="notification-wrap"><button className="icon-btn bell" onClick={() => setNotificationsOpen(!notificationsOpen)} aria-label="Notifications"><Bell size={18} />{(notifications.length+upcomingReminders.length)>0&&<i/>}</button>
@@ -475,7 +482,7 @@ export default function Dashboard() {
         </div>}
         {activePage === 'Projects' ? (
           activeProject
-            ? <ProjectTasksPage project={activeProject} timezone={preferences.timezone} preferences={preferences} onBack={() => { resetTaskSelection(); setActiveProject(null); }} onError={setError} onTasksReplace={setTasks}
+            ? <ProjectTasksPage knownTags={knownTags} project={activeProject} timezone={preferences.timezone} preferences={preferences} onBack={() => { resetTaskSelection(); setActiveProject(null); }} onError={setError} onTasksReplace={setTasks}
               selectionMode={selectionMode} selectedTaskIds={selectedTaskIds} onToggleSelection={toggleSelection}
               onToggleSelectionMode={toggleSelectionMode} onImport={() => setImportOpen(true)}
               onSelectVisibleTasks={(list) => setSelectedTaskIds(new Set(list.map((task) => task._id)))}
@@ -484,19 +491,22 @@ export default function Dashboard() {
               onCopyProject={(format) => copyProjectTasks(activeProject, format)} copyFormat={copyFormat} setCopyFormat={setCopyFormat}
               tasksRevision={tasksRevision}
               onChange={(id, task) => setTasks((list) => task ? (list.some((item) => item._id === id) ? list.map((item) => item._id === id ? task : item) : [task, ...list]) : list.filter((item) => item._id !== id))} />
-            : <ProjectsPage projects={projects} setProjects={setProjects} archived={showArchived} setArchived={setShowArchived} onError={setError} onSelect={(project) => { resetTaskSelection(); setActiveProject(project); }} />
+            : <ProjectsPage tasks={tasks} timezone={preferences.timezone} onRemoved={(id) => setTasks((list) => list.filter((task) => task.projectId !== id))} projects={projects} setProjects={setProjects} archived={showArchived} setArchived={setShowArchived} onError={setError} onSelect={(project) => { resetTaskSelection(); setActiveProject(project); }} />
         ) : activePage === 'My Day' ? (
-          <MyDayPage tasks={tasks} projects={projects} timezone={preferences.timezone} onUpdate={update} onOpen={setEditingTask} onQuickAdd={(status, plannedDate) => setModal({ status, plannedDate })} />
+          <MyDayPage tasks={tasks} projects={projects} timezone={preferences.timezone} onUpdate={update} onOpen={setEditingTask}
+            onAdd={(title, plannedDate) => create({ title, plannedDate, dueDate: plannedDate, status: 'todo', priority: 'medium', project: 'Personal' })} onQuickAdd={(status, plannedDate) => setModal({ status, plannedDate })} />
         ) : activePage === 'Calendar' ? (
           <CalendarPage tasks={tasks} projects={projects} timezone={preferences.timezone} preferences={preferences}
             onPreferenceChange={async (next) => { try { const { data } = await api.put('/auth/preferences', next); setPreferences(data.preferences); } catch (e) { setError(errMsg(e)); } }}
-            onUpdate={update} onOpen={setEditingTask} onQuickAdd={(status, plannedDate) => setModal({ status, plannedDate })} />
+            onUpdate={update} onOpen={setEditingTask} onAdd={(task) => create({ status: 'todo', priority: 'medium', ...task })}
+            onQuickAdd={(status, plannedDate) => setModal({ status, plannedDate })} />
         ) : activePage === 'My Tasks' ? (
-          <UpcomingPage tasks={tasks} timezone={preferences.timezone} onUpdate={update} onOpen={setEditingTask}
+          <UpcomingPage tasks={tasks} projects={projects} timezone={preferences.timezone} onUpdate={update} onOpen={setEditingTask}
+            onAdd={(title, dueDate) => create({ title, dueDate, status: 'todo', priority: 'medium', project: 'Personal' })}
             selectionMode={selectionMode} selectedTaskIds={selectedTaskIds} onToggleSelection={toggleSelection}
             onToggleSelectionMode={toggleSelectionMode} onImport={() => setImportOpen(true)} />
         ) : activePage === 'Reports' ? (
-          <ProductivityPage timezone={preferences.timezone} tasks={tasks} focusRevision={focusRevision} />
+          <ProductivityPage timezone={preferences.timezone} tasks={tasks} focusRevision={focusRevision} onOpenFocus={() => setFocusOpen(true)} />
         ) : activePage === 'Profile' ? (
           <ProfilePage user={user} tasks={tasks} projects={projects} timezone={preferences.timezone} />
         ) : activePage === 'Settings' ? (
@@ -506,25 +516,11 @@ export default function Dashboard() {
           }} />
         ) : <div className="content">
           <section className="center">
-            <p className="greet">{greet}, {user.name.split(' ')[0]} 👋</p>
-            <h1 className="big">Let’s make <em>progress</em> today.</h1>
-            <p className="muted">Here’s what’s happening across your workspace.</p>
-
-            <div className="stats">
-              {stats.map(([label, n, Icon, tone]) => (
-                <div key={label} className={`stat ${tone}`}>
-                  <div className="stat-ico"><Icon size={22} /></div>
-                  <div><strong>{n}</strong><span>{label}</span></div>
-                </div>
-              ))}
-            </div>
-
             <div className="board-toolbar" ref={boardMenuRef}>
               <div className="board-title">
                 <h2><i style={{ background: currentSpace?.color || 'var(--gold)' }} />{currentSpace?.name || 'All tasks'}</h2>
-                <p>{dragEnabled
-                  ? 'Drag a card to another column to change its status. Click a card to see details.'
-                  : <>Dragging is paused while a filter or search is on. <button className="link-gold" onClick={() => { setFilter('all'); setPriorityFilter('all'); setDueFilter('all'); setSearch(''); }}>Show all</button></>}</p>
+                <p className="board-meta">{flow[3].total} of {spaceTasks.length} done{overdue > 0 && <> · <span>{overdue} overdue</span></>}</p>
+                {!dragEnabled && <p>Dragging is paused while a filter or search is on. <button className="link-gold" onClick={() => { setFilter('all'); setPriorityFilter('all'); setDueFilter('all'); setSearch(''); }}>Show all</button></p>}
               </div>
               <div className="board-actions">
                 <div className="menu-wrap">
@@ -567,12 +563,13 @@ export default function Dashboard() {
                     <KanbanColumn key={col.key} column={col} index={ci} phoneActive={phoneColumn === col.key}
                       tasks={visible.filter((t) => t.status === col.key)}
                       total={count(col.key)} onUpdate={update} onDelete={remove} onOpen={setEditingTask}
-                      onAdd={() => setModal({ status: col.key, plannedDate: '' })} dragDisabled={!dragEnabled || reordering || selectionMode}
+                      onAdd={() => setModal({ status: col.key, plannedDate: '' })}
+                      onQuickAdd={dragEnabled ? (title, dueDate) => create({ title, dueDate, status: col.key, priority: 'medium', projectId: currentSpace?._id, project: currentSpace?.name || 'Personal' }) : undefined} dragDisabled={!dragEnabled || reordering || selectionMode}
                       timezone={preferences.timezone} selectionMode={selectionMode} selectedTaskIds={selectedTaskIds} onToggleSelection={toggleSelection}
-                      showProject={projectFilter === 'all'} />
+                      showProject={projectFilter === 'all'} projectColors={projectColors} />
                   ))}
                 </div>
-                <DragOverlay dropAnimation={null}>
+                <DragOverlay dropAnimation={{ duration: 220, easing: 'cubic-bezier(.22,1,.36,1)' }}>
                   {draggedTask && <div className="task task-drag-overlay"><div className="task-body"><p>{draggedTask.title}</p>{projectFilter === 'all' && draggedTask.project && <div className="tags"><span>{draggedTask.project}</span></div>}</div></div>}
                 </DragOverlay>
               </DndContext>
@@ -590,21 +587,25 @@ export default function Dashboard() {
           </section>
 
           <aside className="right">
-            <MiniCalendar tasks={tasks} />
+            <MiniCalendar tasks={tasks} weekStartsOn={preferences.weekStartsOn || 0} onOpenCalendar={() => navigateToPage('Calendar')} />
             <div className="panel">
-              <div className="panel-head"><h4><Target size={16} color="#7c7ff8" /> Today’s Focus</h4><span className="badge">{focus.length} tasks</span></div>
-              {focus.length === 0 && <p className="muted small">Nothing pending. Add a task!</p>}
+              <div className="panel-head"><h4>Today’s focus</h4>{focus.length > 0 && <span className="ov-count">{focus.length}</span>}</div>
+              {focus.length === 0 && <p className="muted small">Nothing pending. Add a task to get started.</p>}
               {focus.map((t) => (
-                <label key={t._id} className="focus"><input type="checkbox" onChange={() => update(t._id, { status: 'done' })} /> {t.title}</label>
+                <div key={t._id} className="ov-focus">
+                  <button type="button" className="ov-check" aria-label={`Mark “${t.title}” done`} onClick={() => update(t._id, { status: 'done' })}><Check size={12} /></button>
+                  <button type="button" className="ov-title" onClick={() => setEditingTask(t)}>{t.title}</button>
+                </div>
               ))}
             </div>
             <div className="panel">
-              <div className="panel-head"><h4><Activity size={16} color="#7c7ff8" /> Recent Activity</h4><a className="link-gold">View all →</a></div>
-              {tasks.slice(0, 3).map((t) => (
-                <div key={t._id} className="act">
-                  <div className={`act-ico ${t.status === 'done' ? 'g' : 'p'}`}>{t.status === 'done' ? <Check size={14} /> : <Plus size={14} />}</div>
-                  <div><p>{t.status === 'done' ? 'Completed' : 'Added'} “{t.title}”</p><small>{ago(t.updatedAt)}</small></div>
-                </div>
+              <div className="panel-head"><h4>Recent activity</h4></div>
+              {recent.map(({ task, done, at }) => (
+                <button type="button" key={task._id} className="ov-act" onClick={() => setEditingTask(task)}>
+                  <span className={`ov-mark ${done ? 'ok' : ''}`}>{done ? <Check size={12} /> : <Plus size={12} />}</span>
+                  <span className="ov-act-title"><span className="sr-only">{done ? 'Completed' : 'Added'} </span>{task.title}</span>
+                  <small>{ago(at)}</small>
+                </button>
               ))}
               {tasks.length === 0 && <p className="muted small">No activity yet.</p>}
             </div>
@@ -612,7 +613,7 @@ export default function Dashboard() {
         </div>}
       </main>
 
-      {modal && <TaskModal status={modal.status} plannedDate={modal.plannedDate} projects={projects} selectedProjectId={projectFilter} timezone={preferences.timezone} preferences={preferences} onClose={() => setModal(null)} onSave={create} />}
+      {modal && <TaskModal knownTags={knownTags} status={modal.status} plannedDate={modal.plannedDate} projects={projects} selectedProjectId={projectFilter} timezone={preferences.timezone} preferences={preferences} onClose={() => setModal(null)} onSave={create} />}
       {importOpen && <SmartPasteModal projects={projects}
         defaultProjectId={activePage === 'Projects' && activeProject ? activeProject._id : activePage === 'Overview' && projectFilter !== 'all' ? projectFilter : ''}
         onClose={() => setImportOpen(false)} onCreated={importCreatedTasks} />}
@@ -624,7 +625,7 @@ export default function Dashboard() {
         </select></label>
         <div className="editor-actions"><button className="btn btn-ghost" onClick={() => setProjectCopyPending(null)}>Cancel</button><button className="btn btn-primary" disabled={projectCopyBusy} onClick={() => finishProjectCopy(projectCopyPending.project, projectCopyPending.format)}>{projectCopyBusy ? 'Loading…' : `Load and copy ${projectCopyPending.total} tasks`}</button></div>
       </section></div>}
-      {editingTask && <TaskDetail task={tasks.find((task) => task._id === editingTask._id) || editingTask} projects={projects} timezone={preferences.timezone} onClose={() => setEditingTask(null)} onSave={async (id, patch) => { if (await update(id, patch)) setEditingTask(null); }} onDelete={async (id) => { if (await remove(id)) setEditingTask(null); }} onStopRecurrence={stopRecurrence} />}
+      {editingTask && <TaskDetail knownTags={knownTags} task={tasks.find((task) => task._id === editingTask._id) || editingTask} projects={projects} timezone={preferences.timezone} onClose={() => setEditingTask(null)} onSave={async (id, patch) => { if (await update(id, patch)) setEditingTask(null); }} onDelete={async (id) => { if (await remove(id)) setEditingTask(null); }} onStopRecurrence={stopRecurrence} />}
       {paletteOpen&&<CommandPalette tasks={tasks} projects={projects} timezone={preferences.timezone} onClose={()=>setPaletteOpen(false)}
         onNavigate={(page,project)=>{navigateToPage(page);if(page==='Projects')setActiveProject(project||null);}}
         onOpen={(task)=>setEditingTask(task)} onUpdate={update} onCreate={()=>setModal({status:'todo'})}/>}

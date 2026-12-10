@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mail, Lock, Eye, EyeOff, User, ArrowRight, ArrowLeft, Sparkles, Check, LayoutGrid, Timer, ClipboardPaste } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, User, ArrowRight, ArrowLeft, Check, LayoutGrid, Timer, ClipboardPaste } from 'lucide-react';
 import Logo from './Logo';
+import GoogleButton from './GoogleButton';
 import { useAuth } from '../context/AuthContext';
 import { errMsg } from '../api';
 import './auth.css';
@@ -12,16 +13,10 @@ const BENEFITS = [
   [Timer, 'Focus timer and reminders', 'Stay on track without the noise'],
 ];
 
-const GoogleMark = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.8-5.5 3.8-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.3 12 2.3 6.9 2.3 2.8 6.4 2.8 11.5S6.9 20.7 12 20.7c5.3 0 8.8-3.7 8.8-9 0-.6-.1-1.1-.2-1.5H12z"/></svg>
-);
-const GithubMark = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.7 18.3.5 12 .5z"/></svg>
-);
 
 export default function AuthShell({ mode }) {
   const signup = mode === 'signup';
-  const { login, signup: doSignup, continueAsGuest } = useAuth();
+  const { login, signup: doSignup, googleLogin } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [show, setShow] = useState(false);
@@ -43,11 +38,11 @@ export default function AuthShell({ mode }) {
     }
   };
 
-  const exploreAsGuest = async () => {
+  const signInWithGoogle = async (credential) => {
     setError('');
     setBusy(true);
     try {
-      await continueAsGuest();
+      await googleLogin(credential);
       navigate('/dashboard');
     } catch (err) {
       setError(errMsg(err));
@@ -81,37 +76,38 @@ export default function AuthShell({ mode }) {
       <div className="auth-panel">
         <Link to="/" className="auth-back"><ArrowLeft size={14} /> Back to home</Link>
         <form className="auth-card" onSubmit={submit}>
-          <h3>{signup ? 'Create your account 🚀' : 'Welcome back 👋'}</h3>
-          <p className="muted">{signup ? 'Start managing your work with Tasxity' : 'Sign in to your Tasxity account'}</p>
-          <button type="button" className="demo-card" onClick={exploreAsGuest} disabled={busy}>
-            <span className="demo-icon"><Sparkles size={18} /></span>
-            <span className="demo-copy">
-              <b>{signup ? 'Not ready to sign up?' : 'New here? Try it first'}</b>
-              <small>Open a private demo workspace. No email or password needed.</small>
-            </span>
-            <span className="demo-go">{busy ? 'Opening…' : 'Try demo'} <ArrowRight size={14} /></span>
-          </button>
-          <div className="divider"><span>{signup ? 'or create your account' : 'or sign in'}</span></div>
-          <div className="social-row">
-            <button type="button" className="social"><GoogleMark /> Google</button>
-            <button type="button" className="social"><GithubMark /> GitHub</button>
-          </div>
+          <header className="auth-head">
+            <h3>{signup ? 'Create your account' : 'Welcome back'}</h3>
+            <p className="muted">{signup ? 'Start managing your work with Tasxity' : 'Sign in to your Tasxity account'}</p>
+          </header>
+          <GoogleButton onCredential={signInWithGoogle} onError={setError} />
           <div className="divider"><span>or use email</span></div>
           {signup && (
-            <label className="field"><User size={15} />
-              <input placeholder="Enter your name" value={form.name} onChange={set('name')} required />
-            </label>
+            <div className="group">
+              <label htmlFor="auth-name">Name</label>
+              <div className="field"><User size={16} />
+                <input id="auth-name" autoComplete="name" placeholder="Your full name" value={form.name} onChange={set('name')} required />
+              </div>
+            </div>
           )}
-          <label className="field"><Mail size={15} />
-            <input type="email" placeholder="Enter your email" value={form.email} onChange={set('email')} required />
-          </label>
-          <label className="field"><Lock size={15} />
-            <input type={show ? 'text' : 'password'} placeholder="Enter your password" minLength={6}
-              value={form.password} onChange={set('password')} required />
-            <button type="button" className="eye" onClick={() => setShow(!show)} aria-label="Toggle password">
-              {show ? <EyeOff size={15} /> : <Eye size={15} />}
-            </button>
-          </label>
+          <div className="group">
+            <label htmlFor="auth-email">Email</label>
+            <div className="field"><Mail size={16} />
+              <input id="auth-email" type="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={set('email')} required />
+            </div>
+          </div>
+          <div className="group">
+            <label htmlFor="auth-password">Password</label>
+            <div className="field"><Lock size={16} />
+              <input id="auth-password" type={show ? 'text' : 'password'} autoComplete={signup ? 'new-password' : 'current-password'}
+                placeholder={signup ? 'Create a password' : 'Your password'} minLength={6}
+                value={form.password} onChange={set('password')} required />
+              <button type="button" className="eye" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'}>
+                {show ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+            {signup && <small>Use at least 6 characters.</small>}
+          </div>
           {!signup && (
             <div className="row">
               <label className="check"><input type="checkbox" /> Remember me</label>

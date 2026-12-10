@@ -136,7 +136,8 @@ exports.bulkCreate = async (req, res) => {
     return res.status(400).json({ message: 'Each task title must be between 1 and 200 characters' });
   if (!STATUSES.has(status)) return res.status(400).json({ message: 'Invalid task status' });
   if (!PRIORITIES.has(priority)) return res.status(400).json({ message: 'Invalid task priority' });
-  if (dueDate !== null && dueDate !== '' && !validDate(dueDate))
+  if (!dueDate) return res.status(400).json({ message: 'Due date is required' });
+  if (!validDate(dueDate))
     return res.status(400).json({ message: 'Invalid due date' });
 
   let project;
@@ -201,7 +202,8 @@ exports.create = async (req, res) => {
   if (!req.body.title?.trim()) return res.status(400).json({ message: 'Title is required' });
   if (req.body.status && !STATUSES.has(req.body.status)) return res.status(400).json({ message: 'Invalid task status' });
   if (req.body.priority && !PRIORITIES.has(req.body.priority)) return res.status(400).json({ message: 'Invalid task priority' });
-  if (req.body.dueDate !== undefined && !validDate(req.body.dueDate)) return res.status(400).json({ message: 'Invalid due date' });
+  if (!req.body.dueDate) return res.status(400).json({ message: 'Due date is required' });
+  if (!validDate(req.body.dueDate)) return res.status(400).json({ message: 'Invalid due date' });
   if (req.body.customReminderAt !== undefined && !validDate(req.body.customReminderAt)) return res.status(400).json({ message: 'Invalid custom reminder time' });
   const reminderError = validateReminder(req.body);
   if (reminderError) return res.status(400).json({ message: reminderError });

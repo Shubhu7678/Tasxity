@@ -1,3 +1,4 @@
+const { isValidObjectId } = require('mongoose');
 const Project = require('../models/Project');
 const Task = require('../models/Task');
 const Reminder = require('../models/Reminder');
@@ -11,7 +12,7 @@ exports.list = async (req, res) => {
     const escaped = req.query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     if (escaped) query.name = { $regex: escaped, $options: 'i' };
   }
-  const projects = Project.find(query).sort({ createdAt: -1 });
+  const projects = Project.find(query).sort({ order: 1, createdAt: -1 });
   if (req.query.search) projects.limit(20);
   res.json(await projects);
 };
@@ -20,6 +21,17 @@ exports.create = async (req, res) => {
   const { name, description, color } = req.body;
   if (!name?.trim()) return res.status(400).json({ message: 'Project name is required' });
   res.status(201).json(await Project.create({ user: req.user._id, name, description, color }));
+};
+
+exports.reorder = async (req, res) => {
+  const { ids } = req.body;
+  if (!Array.isArray(ids) || !ids.length || ids.length > 500 || !ids.every((id) => isValidObjectId(id)))
+    return res.status(400).json({ message: 'A list of project ids is required' });
+  // Each write is scoped to the owner, so ids belonging to someone else are ignored.
+  await Project.bulkWrite(ids.map((id, order) => ({
+    updateOne: { filter: { _id: id, user: req.user._id }, update: { $set: { order } } },
+  })));
+  res.json({ ok: true });
 };
 
 exports.update = async (req, res) => {

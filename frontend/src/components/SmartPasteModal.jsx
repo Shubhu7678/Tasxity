@@ -56,7 +56,7 @@ export default function SmartPasteModal({ projects, defaultProjectId = '', onClo
         projectId: projectId || undefined,
         status,
         priority,
-        dueDate: dueDate || null,
+        dueDate,
       }, { headers: { 'Idempotency-Key': requestKey } });
       onCreated(data.createdTasks);
       const failedPositions = new Map(data.failures.map((failure) => [failure.index, failure.message]));
@@ -122,11 +122,11 @@ export default function SmartPasteModal({ projects, defaultProjectId = '', onClo
             <label>Project<select className="input" value={projectId} onChange={(event) => setProjectId(event.target.value)}><option value="">Personal</option>{projects.filter((project) => !project.archived || project._id === projectId).map((project) => <option key={project._id} value={project._id}>{project.name}{project.archived ? ' (Archived)' : ''}</option>)}</select></label>
             <label>Status<select className="input" value={status} onChange={(event) => setStatus(event.target.value)}>{STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <label>Priority<select className="input" value={priority} onChange={(event) => setPriority(event.target.value)}><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
-            <label>Due date<input className="input" type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} /></label>
+            <label>Due date (required)<input className="input" type="date" required value={dueDate} onChange={(event) => setDueDate(event.target.value)} /></label>
           </div>
         </div>}
         {error && <p className="error" role="alert">{error}</p>}
-        <div className="editor-actions"><button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy || !validCount} onClick={createTasks}><ClipboardPaste size={15} />{busy ? 'Creating…' : `Create ${validCount} Tasks`}</button></div>
+        <div className="editor-actions"><button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy || !validCount || !dueDate} onClick={createTasks}><ClipboardPaste size={15} />{busy ? 'Creating…' : `Create ${validCount} Tasks`}</button></div>
       </section>
     </div>
   );

@@ -1,7 +1,7 @@
 export const fmt = (d) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 export const ago = (d) => {
   const m = Math.max(1, Math.round((Date.now() - new Date(d)) / 60000));
-  return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hours ago` : `${Math.round(m / 1440)} days ago`;
+  return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
 };
 export const isTypingTarget = (target) => target instanceof HTMLElement
   && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
@@ -49,4 +49,13 @@ export const timelineGroups = (tasks, timezone) => {
           }).format(new Date(`${date}T12:00:00Z`)),
       tasks: items,
     }));
+};
+
+export const modalKeys = (event, close) => {
+  if (event.key === 'Escape') { event.stopPropagation(); close(); return; }
+  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+  if (event.metaKey || event.ctrlKey || event.target.classList.contains('task-title-input')) {
+    event.preventDefault();
+    event.currentTarget.requestSubmit();
+  }
 };

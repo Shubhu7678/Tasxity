@@ -28,3 +28,55 @@
 }
 
 .task-detail-modal > *, .task-create-modal > * { flex-shrink: 0; }
+
+/* Editor: lines between header, writing area, properties and actions; boxed fields */
+.overlay:has(.task-detail-modal, .task-create-modal) { background: rgba(0,0,0,.65); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: tm-fade .16s ease-out; }
+.task-detail-modal, .task-create-modal { max-width: 580px; gap: 0; padding: 0 22px; border-color: #333338; border-radius: 14px; box-shadow: 0 32px 80px rgba(0,0,0,.6); animation: tm-rise .22s cubic-bezier(.22,1,.36,1); }
+.task-detail-modal .panel-head, .task-create-modal .panel-head { margin: 0 -22px; padding: 12px 16px 12px 22px; border-bottom: 1px solid var(--line); }
+.task-detail-modal .panel-head h4, .task-create-modal .panel-head h4 { font-size: 13px; font-weight: 600; }
+.task-detail-modal .error, .task-create-modal .error { margin-top: 12px; }
+.tf-text { display: grid; gap: 8px; padding-top: 16px; }
+.task-detail-modal .tf-section, .task-create-modal .tf-section { display: none; }
+.task-detail-modal .tf-grid, .task-create-modal .tf-grid { gap: 8px; padding-top: 8px; }
+.task-detail-modal .phase-date-label, .task-create-modal .phase-date-label { gap: 2px; padding: 8px 12px; border: 1px solid #2a2a2e; border-radius: 10px; background: #141416; font-size: 11px; font-weight: 500; color: var(--subtle); transition: border-color .15s; }
+.task-detail-modal .phase-date-label:hover, .task-create-modal .phase-date-label:hover { border-color: #45454b; }
+.task-detail-modal .phase-date-label:focus-within, .task-create-modal .phase-date-label:focus-within { border-color: var(--accent); }
+.task-detail-modal .phase-date-label .input, .task-create-modal .phase-date-label .input { height: 24px; padding: 0; border: 0; border-radius: 0; background-color: transparent; box-shadow: none; outline: none; font-size: 13px; font-weight: 400; color: var(--text); }
+.task-detail-modal .phase-date-label select.input, .task-create-modal .phase-date-label select.input { padding-right: 22px; background-position: right center; }
+.task-detail-modal .phase-date-label textarea.input, .task-create-modal .phase-date-label textarea.input { height: auto; field-sizing: content; resize: none; line-height: 1.45; }
+.task-detail-modal .phase-date-label textarea.task-title-input, .task-create-modal .phase-date-label textarea.task-title-input { min-height: 24px; max-height: 120px; font-size: 16px; font-weight: 600; }
+.task-detail-modal .phase-date-label textarea.task-description-input, .task-create-modal .phase-date-label textarea.task-description-input { min-height: 60px; max-height: 200px; font-size: 13.5px; }
+.task-detail-modal .subtask-editor { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.task-detail-modal .tf-sub-head { margin: 0; }
+.task-detail-modal .tf-sub-head .tf-section { display: block; margin: 0; font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--text); }
+.task-detail-modal .subtask-edit-row .input { height: 34px; font-size: 13px; }
+.task-detail-modal .task-detail-actions, .task-create-modal .task-detail-actions { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; margin: 16px -22px 0; padding: 12px 22px; border-top: 1px solid var(--line); border-radius: 0 0 14px 14px; background: #0f0f10; }
+.task-detail-actions .btn-delete { border-color: transparent; background: none; color: var(--muted); }
+.task-detail-actions .btn-delete:hover { color: #ff9b8e; background: rgba(248,113,113,.12); }
+.task-create-modal .btn-delete:hover { color: var(--text); background: var(--panel); }
+.task-detail-actions .btn-primary { display: inline-flex; align-items: center; gap: 8px; }
+.task-detail-actions kbd { padding: 1px 5px; border: 0; background: rgba(0,0,0,.08); color: #55555a; font-size: 10px; }
+@keyframes tm-fade { from { opacity: 0; } }
+@keyframes tm-rise { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+@media (max-width: 520px) { .tf-grid { grid-template-columns: 1fr; } }
+.task-detail-actions kbd { font-family: inherit; font-size: 11px; }
+
+/* Tags: one coloured chip set for forms, cards and lists */
+.tg-picker { margin-top: 8px; padding: 8px 12px 10px; border: 1px solid #2a2a2e; border-radius: 10px; background: #141416; }
+.tg-picker p { margin-bottom: 7px; font-size: 11px; font-weight: 500; color: var(--subtle); }
+.tg-picker > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tg-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid #333338; border-radius: 7px; font-size: 12px; color: #c7c7cc; transition: border-color .15s, background-color .15s; }
+.tg-chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--tg); }
+.tg-chip:hover { border-color: #55555c; }
+.tg-chip[aria-pressed="true"] { border-color: color-mix(in srgb, var(--tg) 60%, transparent); background: color-mix(in srgb, var(--tg) 18%, transparent); color: var(--tg); font-weight: 600; }
+.tg-new { border-style: dashed; color: var(--muted); }
+.tg-split { width: 1px; height: 18px; margin: 0 3px; background: #333338; }
+.tg-input { width: 160px; height: 26px; padding: 0 10px; border: 1px solid var(--accent); border-radius: 7px; background: transparent; font-size: 12px; color: var(--text); outline: none; }
+.project-editor .tg-picker { margin-top: 14px; }
+.tg-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.tg-row .tg, .tags span.tg { display: inline-flex; align-items: center; max-width: 100%; height: 20px; padding: 0 8px; border-radius: 6px; background: color-mix(in srgb, var(--tg) 16%, transparent); color: var(--tg); font-size: 11px; font-weight: 500; }
+/* Quiet chips: neutral surface, the colour lives in the dot */
+.tg-row .tg, .task .tags span.tg { gap: 6px; height: 21px; padding: 0 8px; border: 1px solid #323238; border-radius: 6px; background: transparent; color: #d4d4d8; font-size: 11px; font-weight: 500; }
+.tg-row .tg::before, .task .tags span.tg::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--tg); }
+.tg-chip svg { color: var(--tg); }
+.tg-chip[aria-pressed="true"] { border-color: #6b6b73; background: #26262b; color: #fff; }

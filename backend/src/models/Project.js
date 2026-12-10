@@ -6,6 +6,7 @@ const projectSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     description: { type: String, default: '', trim: true },
     color: { type: String, default: '#f5b04c' },
+    order: { type: Number, default: 0 },
     archived: { type: Boolean, default: false },
   },
   { timestamps: true }

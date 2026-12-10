@@ -1,6 +1,9 @@
 const jwt = require('jsonwebtoken');
 const { randomBytes, randomUUID } = require('crypto');
+const { OAuth2Client } = require('google-auth-library');
 const User = require('../models/User');
+
+const googleClient = new OAuth2Client();
 
 const sign = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '7d' });
 const payload = (u) => ({ user: { id: u._id, name: u.name, email: u.email, preferences: u.preferences, isGuest: u.isGuest }, token: sign(u._id) });
@@ -23,6 +26,45 @@ exports.login = async (req, res) => {
   if (!user || !(await user.matchPassword(password)))
     return res.status(401).json({ message: 'Invalid email or password' });
   res.json(payload(user));
+};
+
+exports.google = async (req, res) => {
+  const audience = process.env.GOOGLE_CLIENT_ID;
+  if (!audience) return res.status(503).json({ message: 'Google sign-in is not configured' });
+  const { credential } = req.body;
+  if (!credential) return res.status(400).json({ message: 'Google credential is required' });
+
+  let profile;
+  try {
+    profile = (await googleClient.verifyIdToken({ idToken: credential, audience })).getPayload();
+  } catch {
+    return res.status(401).json({ message: 'Google sign-in failed. Please try again.' });
+  }
+  if (!profile.email || !profile.email_verified)
+    return res.status(401).json({ message: 'Your Google email is not verified' });
+
+  let user = await User.findOne({ googleId: profile.sub });
+  if (user) return res.json(payload(user));
+
+  const email = profile.email.toLowerCase();
+  user = await User.findOne({ email });
+  if (user) {
+    // Link by email only when Google itself controls the address (Gmail or Workspace).
+    const googleOwnsEmail = email.endsWith('@gmail.com') || Boolean(profile.hd);
+    if (!googleOwnsEmail || user.googleId)
+      return res.status(409).json({ message: 'This email already has an account. Sign in with your password.' });
+    user.googleId = profile.sub;
+    await user.save();
+    return res.json(payload(user));
+  }
+
+  user = await User.create({
+    name: profile.name || email.split('@')[0],
+    email,
+    googleId: profile.sub,
+    password: randomBytes(32).toString('hex'),
+  });
+  res.status(201).json(payload(user));
 };
 
 exports.guest = async (_req, res) => {

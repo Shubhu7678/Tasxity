@@ -27,13 +27,13 @@ export function useOnboarding(user) {
 
 /* ---------- tour definition ---------- */
 const STEPS = [
-  { target: 'nav', page: 'Overview', title: 'Your workspace menu', body: 'Overview is your board. My Day is a short list for today. My Tasks lists everything by date. Projects groups related work, and Calendar shows due dates.' },
-  { target: 'spaces', title: 'Spaces keep work separate', body: 'A space is just a project, like “Website” or “Home”. They are optional. Create one when you want related tasks in one place.' },
+  { target: 'nav', page: 'Overview', title: 'Your menu', body: 'Overview is your board. My Day is a short list for today. My Tasks lists everything by date, and Calendar shows due dates.' },
+  { target: 'spaces', title: 'Projects keep work separate', body: 'A project is something like “Website” or “Home”. They are optional. Click one to see only its tasks.' },
   { target: 'new-task', page: 'Overview', title: 'Start here: add a task', body: 'Click New Task, or press N from anywhere. Tasks move across the board from To Do to Done as you work. Drag them, or open one to edit it.' },
   { target: 'paste', page: 'Overview', title: 'Already have a list?', body: 'Open this ••• menu and choose Paste tasks. Paste notes, bullets or checklists and Tasxity turns each line into a task. You review them before anything is added.' },
   { target: 'search', title: 'Do anything from the keyboard', body: 'Press ⌘K (Ctrl+K on Windows) to search tasks, jump to any page or create something new without touching the mouse.' },
   { target: 'focus', title: 'Focus on one thing', body: 'Pick a task and start a timer. Tasxity tracks your focus time so you can see how your week really went.' },
-  { target: 'reports', title: 'See your progress', body: 'Reports shows what you finished each week and how much time you spent focusing.' },
+  { target: 'reports', title: 'Your account', body: 'Open this menu for your profile, settings and Reports, which shows what you finished each week.' },
   { target: 'help', title: 'You can replay this anytime', body: 'The help button brings back this tour, your Getting Started checklist and the keyboard shortcuts.' },
 ];
 

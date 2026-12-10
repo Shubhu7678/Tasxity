@@ -32,7 +32,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login: (b) => authenticate('login', b), signup: (b) => authenticate('signup', b), continueAsGuest, logout }}
+      value={{ user, loading, login: (b) => authenticate('login', b), signup: (b) => authenticate('signup', b), googleLogin: (credential) => authenticate('google', { credential }), continueAsGuest, logout }}
     >
       {children}
     </AuthContext.Provider>
