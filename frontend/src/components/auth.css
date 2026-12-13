@@ -53,6 +53,10 @@
 .field { height: 48px; border-radius: 12px; transition: border-color .2s, box-shadow .2s, background .2s; }
 .field:focus-within { border-color: rgba(124,127,248,.8); box-shadow: 0 0 0 4px rgba(124,127,248,.16); background: rgba(0,0,0,.4); color: #c4c6fd; }
 .field input::placeholder { color: #6e6e73; }
+/* The .field wrapper already shows focus, so the input inside must not draw a second ring. */
+.field input:focus-visible { outline: none; }
+/* Keep the dark field when the browser autofills it. */
+.field input:-webkit-autofill, .field input:-webkit-autofill:focus { -webkit-text-fill-color: var(--text); caret-color: var(--text); transition: background-color 9999s ease-out; }
 .auth-card .btn-primary.full { height: 48px; border-radius: 12px; font-size: 15px; }
 
 @media (max-width: 900px) {

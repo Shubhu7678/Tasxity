@@ -1,0 +1,30 @@
+/* Landing page shortcuts section. */
+.sc-head { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: end; text-align: left; }
+.sc-head .lp-h2 { margin: 0; max-width: 18ch; }
+.sc-head .lp-lead { margin: 0 0 4px auto; max-width: 40ch; font-size: 16px; }
+.sc-panel { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); margin-top: 40px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); overflow: hidden; text-align: left; }
+.sc-list { list-style: none; padding: 8px; border-right: 1px solid var(--line); }
+.sc-list button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 12px 8px 16px; border-radius: 12px; font-size: 14px; color: var(--muted); text-align: left; transition: background-color .15s, color .15s; }
+.sc-list button[aria-pressed='true'] { background: var(--inset); color: var(--text); }
+.sc-list span { display: flex; gap: 4px; }
+.sc-list kbd { min-width: 28px; padding: 4px 8px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 7px; font: 500 12px var(--font-sans); text-align: center; color: var(--text); }
+.sc-board { display: flex; flex-direction: column; justify-content: center; gap: 24px; min-width: 0; padding: 32px; background: #050506; }
+.sc-keys { display: flex; flex-direction: column; gap: 8px; }
+.sc-keys > div { display: flex; justify-content: center; gap: 8px; }
+.sc-keys i { display: grid; place-items: center; flex: 0 1 48px; min-width: 0; height: 48px; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 9px; background: var(--surface-2); font: 500 13px var(--font-sans); font-style: normal; color: var(--subtle); transition: background-color .15s, border-color .15s, color .15s, transform .15s; }
+.sc-keys i.wide { flex: 0 1 68px; }
+.sc-keys i.space { flex-basis: 220px; }
+.sc-keys i.lit { background: var(--accent); border-color: #5557b0; color: #0b0b14; font-weight: 600; transform: translateY(2px); border-bottom-width: 1px; }
+.sc-board p { font-size: 13px; color: var(--muted); text-align: center; }
+
+@media (max-width: 900px) {
+  .sc-head, .sc-panel { grid-template-columns: minmax(0, 1fr); }
+  .sc-head { gap: 16px; }
+  .sc-head .lp-lead { margin: 0; }
+  .sc-list { border-right: 0; border-bottom: 1px solid var(--line); }
+}
+@media (max-width: 640px) {
+  .sc-board { padding: 20px 10px; }
+  .sc-keys, .sc-keys > div { gap: 4px; }
+  .sc-keys i { height: 36px; border-radius: 6px; font-size: 11px; }
+}

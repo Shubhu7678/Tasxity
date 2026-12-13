@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  ArrowRight, Play, LayoutGrid, FolderKanban, CalendarDays, Repeat, Bell, ClipboardPaste,
-  Command, Activity, Check, Sparkles, Keyboard, Timer, ChevronDown, Zap, Search,
+  ArrowRight, ArrowUp, Play, LayoutGrid, FolderKanban, CalendarDays, Repeat, Bell, ClipboardPaste,
+  Command, Activity, Check, Keyboard, Timer, Plus, Zap, Search,
 } from 'lucide-react';
 import Logo from '../components/Logo';
+import Features from './Features';
+import Intro from './Intro';
+import Shortcuts from './Shortcuts';
 import { useAuth } from '../context/AuthContext';
 import './home.css';
 
@@ -21,13 +24,6 @@ function useReveal() {
   }, []);
 }
 
-/* Cursor-following spotlight on cards. */
-function spotlight(e) {
-  const r = e.currentTarget.getBoundingClientRect();
-  e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`);
-  e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`);
-}
-
 const marquee = [
   [LayoutGrid, 'Kanban board'], [CalendarDays, 'Calendar view'], [Repeat, 'Recurring tasks'], [Timer, 'Focus timer'],
   [ClipboardPaste, 'Smart Paste'], [Bell, 'Reminders'], [Command, 'Command palette'], [Activity, 'Productivity stats'],
@@ -38,11 +34,6 @@ const steps = [
   { n: '01', title: 'Capture anything', text: 'Type a task, press N, or paste a whole list. Tasxity turns messy notes into clean tasks in seconds.' },
   { n: '02', title: 'Plan your day', text: 'Drag work across the board, set due dates and priorities, and pick the few things that matter today.' },
   { n: '03', title: 'Focus and finish', text: 'Start a focus session, let reminders nudge you, and watch your weekly progress climb.' },
-];
-
-const shortcuts = [
-  [['⌘', 'K'], 'Command palette'], [['N'], 'New task'], [['/'], 'Search'],
-  [['G', 'M'], 'Go to My Tasks'], [['G', 'C'], 'Go to Calendar'], [['⌘', '⇧', 'V'], 'Paste tasks'],
 ];
 
 const faqs = [
@@ -166,84 +157,9 @@ export default function Home() {
         </div>
       </section>
 
-      {/* WHAT IT IS */}
-      <section className="lp-section lp-intro">
-        <p className="lp-eyebrow rv">What is Tasxity</p>
-        <h2 className="lp-h2 rv">One place for every task, project and plan, <span className="lp-muted">without the bloat.</span></h2>
-        <p className="lp-lead rv">
-          Most task apps either do too little or bury you in settings. Tasxity keeps the essentials sharp: capture fast,
-          organize into projects, see your work as a board, list or calendar, and stay on track with reminders and a built-in focus timer.
-        </p>
-      </section>
+      <Intro />
 
-      {/* BENTO */}
-      <section id="features" className="lp-section">
-        <p className="lp-eyebrow rv"><Sparkles size={13} /> Features</p>
-        <h2 className="lp-h2 rv">Everything you need to stay productive</h2>
-        <div className="lp-bento">
-          <article className="lp-card span2 rv" onPointerMove={spotlight}>
-            <div className="lp-ico"><LayoutGrid size={18} /></div>
-            <h3>Board, list and calendar</h3>
-            <p>Drag tasks between To Do, In Progress, Review and Done. Switch to a list or calendar whenever you want a different angle. Order is saved per column.</p>
-            <div className="lp-viz kanban">
-              {[0, 1, 2].map((c) => (
-                <div key={c}>{[0, 1, 2].slice(0, 3 - c).map((r) => <i key={r} style={{ '--i': c * 3 + r }} />)}</div>
-              ))}
-            </div>
-          </article>
-
-          <article className="lp-card rv" style={{ '--d': '80ms' }} onPointerMove={spotlight}>
-            <div className="lp-ico"><ClipboardPaste size={18} /></div>
-            <h3>Smart Paste</h3>
-            <p>Paste a messy list. Get clean tasks.</p>
-            <div className="lp-viz paste">
-              <code><span>1. Book venue</span><span>- [ ] Send invites</span><span># Order catering</span></code>
-              <div><em>Book venue</em><em>Send invites</em><em>Order catering</em></div>
-            </div>
-          </article>
-
-          <article className="lp-card rv" onPointerMove={spotlight}>
-            <div className="lp-ico"><Timer size={18} /></div>
-            <h3>Focus mode</h3>
-            <p>Start a timed session on one task. Pause, resume and review your totals later.</p>
-            <div className="lp-viz ring">
-              <svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="32" /><circle className="arc" cx="40" cy="40" r="32" /></svg>
-              <b>24:59</b>
-            </div>
-          </article>
-
-          <article className="lp-card rv" style={{ '--d': '80ms' }} onPointerMove={spotlight}>
-            <div className="lp-ico"><Repeat size={18} /></div>
-            <h3>Recurring tasks</h3>
-            <p>Daily stand-ups, weekly reports. Finish one and the next appears, up to an end date or limit you choose.</p>
-            <div className="lp-viz repeat"><span>Mon</span><span>Tue</span><span className="on">Wed</span><span>Thu</span><span>Fri</span></div>
-          </article>
-
-          <article className="lp-card rv" style={{ '--d': '160ms' }} onPointerMove={spotlight}>
-            <div className="lp-ico"><Bell size={18} /></div>
-            <h3>Reminders</h3>
-            <p>Snooze, dismiss, or get a browser notification when something is due.</p>
-            <div className="lp-viz bell"><Bell size={26} /><i /></div>
-          </article>
-
-          <article className="lp-card span2 rv" onPointerMove={spotlight}>
-            <div className="lp-ico"><Activity size={18} /></div>
-            <h3>See how you’re really doing</h3>
-            <p>Weekly completion charts and focus totals show where your time goes, so each week gets a little better than the last.</p>
-            <div className="lp-viz bars">
-              {[38, 62, 45, 80, 55, 92, 70].map((h, i) => <i key={i} style={{ '--h': `${h}%`, '--i': i }} />)}
-            </div>
-          </article>
-
-          <article className="lp-card rv" onPointerMove={spotlight}>
-            <div className="lp-ico"><FolderKanban size={18} /></div>
-            <h3>Project workspaces</h3>
-            <p>Color-coded projects keep related work together. Archive when done, export anytime.</p>
-            <div className="lp-viz dots"><i style={{ background: '#7c7ff8' }} /><i style={{ background: '#5fd38a' }} /><i style={{ background: '#eab308' }} /><i style={{ background: '#f87171' }} /></div>
-          </article>
-
-        </div>
-      </section>
+      <Features />
 
       {/* HOW */}
       <section id="how" className="lp-section">
@@ -260,31 +176,19 @@ export default function Home() {
         </div>
       </section>
 
-      {/* SHORTCUTS */}
-      <section id="shortcuts" className="lp-section lp-split">
-        <div>
-          <p className="lp-eyebrow rv"><Keyboard size={13} /> Shortcuts</p>
-          <h2 className="lp-h2 rv">Fast enough to keep up with your thoughts</h2>
-          <p className="lp-lead rv">Hands stay on the keyboard. Jump anywhere, add a task, or paste a list without reaching for the mouse.</p>
-        </div>
-        <ul className="lp-keys rv">
-          {shortcuts.map(([keys, label]) => (
-            <li key={label}>
-              <span>{label}</span>
-              <span>{keys.map((k) => <kbd key={k}>{k}</kbd>)}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <Shortcuts />
 
       {/* FAQ */}
       <section id="faq" className="lp-section lp-faq">
-        <p className="lp-eyebrow rv">FAQ</p>
-        <h2 className="lp-h2 rv">Questions, answered</h2>
+        <div className="lp-faq-head rv">
+          <h2 className="lp-h2">Questions, answered</h2>
+          <p>What people usually want to know before moving their tasks over.</p>
+          {!user && <button type="button" className="lp-final-demo" onClick={tryDemo} disabled={demoBusy}>{demoBusy ? 'Opening demo…' : 'Or try it yourself in the demo'}</button>}
+        </div>
         <div className="lp-faq-list rv">
-          {faqs.map(([q, a]) => (
-            <details key={q}>
-              <summary>{q}<ChevronDown size={18} /></summary>
+          {faqs.map(([q, a], i) => (
+            <details key={q} name="faq" open={i === 0}>
+              <summary>{q}<Plus size={18} /></summary>
               <p>{a}</p>
             </details>
           ))}
@@ -293,19 +197,58 @@ export default function Home() {
 
       {/* FINAL CTA */}
       <section className="lp-final rv">
-        <div className="lp-final-glow" aria-hidden="true" />
-        <h2 className="lp-h2">Ready to get your work under control?</h2>
-        <p className="lp-lead">Create a free account in seconds and start with your first project.</p>
-        <div className="lp-actions">
-          <Link to={user ? '/dashboard' : '/signup'} className="btn btn-primary lp-btn-lg">{user ? 'Open Dashboard' : 'Get Started Free'} <ArrowRight size={16} /></Link>
-          {!user && <button type="button" className="btn btn-ghost lp-btn-lg" onClick={tryDemo} disabled={demoBusy}><Play size={14} /> {demoBusy ? 'Opening demo…' : 'Try live demo'}</button>}
+        <div>
+          <h2 className="lp-h2">Start with one task</h2>
+          <p>{user ? 'Your workspace is where you left it.' : 'Create a free account, or look around a demo workspace without signing up.'}</p>
+          <div className="lp-final-actions">
+            <Link to={user ? '/dashboard' : '/signup'} className="btn btn-primary">{user ? 'Open dashboard' : 'Create free account'}</Link>
+            {!user && <button type="button" className="lp-final-demo" onClick={tryDemo} disabled={demoBusy}>{demoBusy ? 'Opening demo…' : 'Try the live demo'}</button>}
+          </div>
+          {demoError && <p className="lp-final-error" role="alert">{demoError}</p>}
+        </div>
+        <div className="lp-first">
+          <div className="lp-first-head"><span>Getting started</span><small>{user ? '1 of 3' : '0 of 3'}</small></div>
+          <ol>
+            <li className={user ? 'done' : 'now'}><i>{user && <Check size={12} />}</i>Create your account</li>
+            <li className={user ? 'now' : ''}><i />Add your first project</li>
+            <li><i />Pick what matters in My Day</li>
+          </ol>
         </div>
       </section>
 
       <footer className="lp-footer">
-        <Logo />
-        <nav><a href="#features">Features</a><a href="#how">How it works</a><a href="#shortcuts">Shortcuts</a><a href="#faq">FAQ</a></nav>
-        <span>© {new Date().getFullYear()} Tasxity. All rights reserved.</span>
+        <div className="lp-foot-top">
+          <div className="lp-foot-brand">
+            <Logo size={40} />
+            <p>Plan, track and deliver in one calm, keyboard-friendly workspace.</p>
+            <div className="lp-foot-tiles" aria-hidden="true">
+              {Array.from({ length: 14 }, (_, i) => <i key={i} style={{ '--i': i }} />)}
+            </div>
+          </div>
+          <nav aria-label="Product">
+            <h3>Product</h3>
+            <a href="#features">Features</a>
+            <a href="#how">How it works</a>
+            <a href="#shortcuts">Shortcuts</a>
+            <a href="#faq">FAQ</a>
+          </nav>
+          <nav aria-label="Get started">
+            <h3>Get started</h3>
+            {user ? <Link to="/dashboard">Open dashboard</Link> : (
+              <>
+                <Link to="/signup">Create account</Link>
+                <Link to="/login">Sign in</Link>
+                <button type="button" onClick={tryDemo} disabled={demoBusy}>{demoBusy ? 'Opening demo…' : 'Try live demo'}</button>
+                {demoError && <span role="alert">{demoError}</span>}
+              </>
+            )}
+          </nav>
+        </div>
+        <div className="lp-foot-word" aria-hidden="true">Tasxity</div>
+        <div className="lp-foot-bottom">
+          <span>© {new Date().getFullYear()} Tasxity. All rights reserved.</span>
+          <button type="button" onClick={() => window.scrollTo({ top: 0 })}>Back to top <ArrowUp size={14} /></button>
+        </div>
       </footer>
     </div>
   );
